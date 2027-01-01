@@ -71,23 +71,23 @@
   --mem: #472852;
   --mem-text: #f0b7ff;
 }
-.app[data-theme="midnight"] {
-  --bg: #0f1117;
-  --bg-glow: #1a1f2e;
-  --surface: #171a23;
-  --surface-2: #1e2330;
-  --key: #272c3a;
-  --key-hover: #343b4e;
-  --text: #f5f7ff;
-  --muted: #a5aec4;
-  --accent: #7aa2ff;
-  --accent-2: #a6c1ff;
-  --op: #344a7a;
-  --op-text: #eef3ff;
-  --eq: #5b8cff;
-  --eq-text: #f3f7ff;
-  --mem: #1e2433;
-  --mem-text: #9fc0ff;
+.app[data-theme="neon"] {
+  --bg: #0b0f14;
+  --bg-glow: #122018;
+  --surface: #12161d;
+  --surface-2: #191f29;
+  --key: #1f2632;
+  --key-hover: #2a3444;
+  --text: #ffffff;
+  --muted: #b7c4d6;
+  --accent: #39ff14;
+  --accent-2: #7dff5a;
+  --op: #17361a;
+  --op-text: #39ff14;
+  --eq: #39ff14;
+  --eq-text: #062006;
+  --mem: #123a66;
+  --mem-text: #4fc3ff;
 }
 
 *,

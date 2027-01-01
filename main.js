@@ -13,7 +13,7 @@
 
   function loadTheme() {
     const saved = localStorage.getItem('calc-theme');
-    const theme = saved && ['ocean', 'sunset', 'forest', 'candy', 'midnight'].includes(saved) ? saved : 'ocean';
+    const theme = saved && ['ocean', 'sunset', 'forest', 'candy', 'midnight', 'neon'].includes(saved) ? saved : 'ocean';
     app.setAttribute('data-theme', theme);
     themeSelect.value = theme;
   }
