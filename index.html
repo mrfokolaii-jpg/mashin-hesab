@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="ماشین حساب ساده و زیبا با تم‌های رنگی">
+  <title>ماشین حساب</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app" data-theme="ocean">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">ماشین حساب</span>
+      </div>
+      <div class="theme-wrap">
+        <label class="theme-label" for="themeSelect">تم</label>
+        <select id="themeSelect" class="theme-select" aria-label="انتخاب تم">
+          <option value="ocean">اقیانوس</option>
+          <option value="sunset">غروب</option>
+          <option value="forest">جنگل</option>
+          <option value="candy">آبنبات</option>
+          <option value="midnight">نیمه‌شب</option>
+        </select>
+      </div>
+    </header>
+
+    <section class="calc" aria-label="ماشین حساب">
+      <div class="display" aria-live="polite">
+        <div class="expression" id="expression" aria-label="عبارت">0</div>
+        <div class="result" id="result" aria-label="نتیجه">0</div>
+      </div>
+
+      <div class="keys" aria-label="کلیدها">
+        <button class="key key-func" data-action="clear" aria-label="پاک کردن همه">AC</button>
+        <button class="key key-func" data-action="back" aria-label="حذف آخرین">⌫</button>
+        <button class="key key-func" data-action="percent" aria-label="درصد">٪</button>
+        <button class="key key-op" data-value="/" aria-label="تقسیم">÷</button>
+
+        <button class="key" data-value="7">7</button>
+        <button class="key" data-value="8">8</button>
+        <button class="key" data-value="9">9</button>
+        <button class="key key-op" data-value="*" aria-label="ضرب">×</button>
+
+        <button class="key" data-value="4">4</button>
+        <button class="key" data-value="5">5</button>
+        <button class="key" data-value="6">6</button>
+        <button class="key key-op" data-value="-" aria-label="منها">−</button>
+
+        <button class="key" data-value="1">1</button>
+        <button class="key" data-value="2">2</button>
+        <button class="key" data-value="3">3</button>
+        <button class="key key-op" data-value="+" aria-label="جمع">+</button>
+
+        <button class="key key-zero" data-value="0">0</button>
+        <button class="key" data-value=".">.</button>
+        <button class="key key-eq" data-action="equals" aria-label="مساوی">=</button>
+      </div>
+    </section>
+
+    <footer class="credit">
+      <p>تولید کننده <strong>محمد فوکلایی</strong></p>
+    </footer>
+  </main>
+  <script src="main.js"></script>
+</body>
+</html>

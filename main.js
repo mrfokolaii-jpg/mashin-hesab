@@ -1,0 +1,332 @@
+(() => {
+  const expressionEl = document.getElementById('expression');
+  const resultEl = document.getElementById('result');
+  const themeSelect = document.getElementById('themeSelect');
+  const app = document.querySelector('.app');
+
+  let expr = '';
+
+  const operators = new Set(['+', '-', '*', '/']);
+  const displayMap = { '+': ' + ', '-': ' − ', '*': ' × ', '/': ' ÷ ' };
+
+  function loadTheme() {
+    const saved = localStorage.getItem('calc-theme');
+    const theme = saved && ['ocean', 'sunset', 'forest', 'candy', 'midnight'].includes(saved) ? saved : 'ocean';
+    app.setAttribute('data-theme', theme);
+    themeSelect.value = theme;
+  }
+
+  function setTheme(theme) {
+    app.setAttribute('data-theme', theme);
+    localStorage.setItem('calc-theme', theme);
+  }
+
+  function formatExpression(raw) {
+    if (!raw) return '0';
+    let out = '';
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (operators.has(ch)) {
+        // show leading minus as sign, not spaced operator, when it's a unary minus
+        if (ch === '-' && (i === 0 || operators.has(raw[i - 1]))) {
+          out += '−';
+        } else {
+          out += displayMap[ch];
+        }
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  function formatNumber(n) {
+    if (!isFinite(n)) return 'خطا';
+    if (Object.is(n, -0)) n = 0;
+    const abs = Math.abs(n);
+    let str;
+    if (abs !== 0 && (abs >= 1e12 || abs < 1e-7)) {
+      str = n.toExponential(8).replace(/(\.\d*?)0+e/, 'e').replace(/\.e/, 'e');
+    } else {
+      str = parseFloat(n.toPrecision(12)).toString();
+    }
+    // add thousand separators to integer part for readability
+    const parts = str.split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return parts.join('.');
+  }
+
+  function getCurrentNumber() {
+    // return the last number segment (after last operator, respecting leading unary minus)
+    let i = expr.length - 1;
+    while (i >= 0) {
+      const ch = expr[i];
+      if (operators.has(ch)) {
+        if (ch === '-' && (i === 0 || operators.has(expr[i - 1]))) {
+          // unary minus belongs to the number
+          i--;
+          continue;
+        }
+        break;
+      }
+      i--;
+    }
+    return { start: i + 1, value: expr.slice(i + 1) };
+  }
+
+  function appendValue(val) {
+    if (val === '.') {
+      const { value } = getCurrentNumber();
+      if (value.includes('.')) return;
+      if (value === '' || value === '-') {
+        expr += (value === '-' ? '' : '') + '0.';
+        render();
+        return;
+      }
+      expr += '.';
+      render();
+      return;
+    }
+
+    if (operators.has(val)) {
+      if (expr === '' && val !== '-') return; // only minus allowed at start
+      if (expr === '-') return;
+      const last = expr.slice(-1);
+      if (operators.has(last)) {
+        // allow negative after * or / or + (e.g. 5 * -3)
+        if (val === '-' && (last === '*' || last === '/' || last === '+')) {
+          expr += val;
+        } else {
+          // replace operator (but keep unary minus context clean)
+          // if previous is also operator (like "*-") replace both with new op unless new is minus
+          if (expr.length >= 2 && operators.has(expr[expr.length - 2]) && last === '-') {
+            expr = expr.slice(0, -2) + val;
+          } else {
+            expr = expr.slice(0, -1) + val;
+          }
+        }
+        render();
+        return;
+      }
+      expr += val;
+      render();
+      return;
+    }
+
+    // digit
+    if (val >= '0' && val <= '9') {
+      const { value } = getCurrentNumber();
+      // prevent multiple leading zeros like 0005
+      if (value === '0') {
+        expr = expr.slice(0, -1) + val;
+        render();
+        return;
+      }
+      if (value === '-0') {
+        expr = expr.slice(0, -1) + val;
+        render();
+        return;
+      }
+      expr += val;
+      render();
+    }
+  }
+
+  function backspace() {
+    if (!expr) return;
+    expr = expr.slice(0, -1);
+    render();
+  }
+
+  function clearAll() {
+    expr = '';
+    render('0');
+  }
+
+  function safeEvaluate(raw) {
+    if (!raw) return null;
+    // trim trailing operators
+    let s = raw;
+    while (s.length > 0 && operators.has(s.slice(-1))) s = s.slice(0, -1);
+    if (s === '' || s === '-') return null;
+    // validate tokens
+    if (!/^-?\d*\.?\d+(?:[+\-*/]-?\d*\.?\d+)*$/.test(s)) return null;
+    // evaluate with precedence using a simple shunting-yard / RPN evaluator
+    const tokens = [];
+    let i = 0;
+    while (i < s.length) {
+      const ch = s[i];
+      if ((ch === '-' && (i === 0 || operators.has(s[i - 1]))) || (ch >= '0' && ch <= '9') || ch === '.') {
+        let j = i + 1;
+        while (j < s.length && ((s[j] >= '0' && s[j] <= '9') || s[j] === '.')) j++;
+        const num = parseFloat(s.slice(i, j));
+        if (!isFinite(num)) return null;
+        tokens.push({ type: 'num', value: num });
+        i = j;
+      } else if (operators.has(ch)) {
+        tokens.push({ type: 'op', value: ch });
+        i++;
+      } else {
+        return null;
+      }
+    }
+    // to RPN
+    const output = [];
+    const ops = [];
+    const prec = { '+': 1, '-': 1, '*': 2, '/': 2 };
+    for (const t of tokens) {
+      if (t.type === 'num') output.push(t);
+      else {
+        while (ops.length && prec[ops[ops.length - 1].value] >= prec[t.value]) {
+          output.push(ops.pop());
+        }
+        ops.push(t);
+      }
+    }
+    while (ops.length) output.push(ops.pop());
+    // eval RPN
+    const stack = [];
+    for (const t of output) {
+      if (t.type === 'num') stack.push(t.value);
+      else {
+        if (stack.length < 2) return null;
+        const b = stack.pop();
+        const a = stack.pop();
+        let r;
+        switch (t.value) {
+          case '+': r = a + b; break;
+          case '-': r = a - b; break;
+          case '*': r = a * b; break;
+          case '/': r = b === 0 ? NaN : a / b; break;
+          default: return null;
+        }
+        stack.push(r);
+      }
+    }
+    if (stack.length !== 1) return null;
+    return stack[0];
+  }
+
+  function computePreview() {
+    // show preview only if expression contains an operator and ends with a number
+    const hasOp = /[+\-*/]/.test(expr.replace(/^-/, ''));
+    if (!hasOp) return null;
+    if (operators.has(expr.slice(-1))) return safeEvaluate(expr);
+    return safeEvaluate(expr);
+  }
+
+  function applyPercent() {
+    if (!expr) return;
+    const { start, value } = getCurrentNumber();
+    if (value === '' || value === '-' || value === '.') return;
+    const num = parseFloat(value);
+    if (!isFinite(num)) return;
+
+    // find operator before this number
+    let opIndex = start - 1;
+    if (opIndex < 0) {
+      // just number%
+      const res = num / 100;
+      expr = String(parseFloat(res.toPrecision(12)));
+      render();
+      return;
+    }
+    const op = expr[opIndex];
+    if (!operators.has(op)) return;
+    // handle unary minus case
+    if (op === '-' && (opIndex === 0 || operators.has(expr[opIndex - 1]))) {
+      const res = (-num) / 100;
+      expr = expr.slice(0, opIndex) + String(parseFloat(res.toPrecision(12)));
+      render();
+      return;
+    }
+
+    const leftStr = expr.slice(0, opIndex);
+    const leftVal = safeEvaluate(leftStr);
+    let percentValue;
+    if (leftVal !== null && (op === '+' || op === '-')) {
+      // 200 + 10% => 200 + (200*10/100)
+      percentValue = leftVal * (num / 100);
+    } else {
+      // 200 * 10% => 200 * 0.1, or just 10% => 0.1
+      percentValue = num / 100;
+    }
+    expr = expr.slice(0, start) + String(parseFloat(percentValue.toPrecision(12)));
+    render();
+  }
+
+  function equals() {
+    const val = safeEvaluate(expr);
+    if (val === null) {
+      if (expr === '') { resultEl.textContent = '0'; }
+      return;
+    }
+    if (!isFinite(val) || isNaN(val)) {
+      resultEl.textContent = 'خطا';
+      expressionEl.textContent = formatExpression(expr);
+      return;
+    }
+    const formatted = formatNumber(val);
+    expressionEl.textContent = formatExpression(expr) + ' =';
+    resultEl.textContent = formatted;
+    // keep result as new expr for chaining
+    expr = String(parseFloat(val.toPrecision(12)));
+  }
+
+  function render(forcedResult) {
+    expressionEl.textContent = formatExpression(expr);
+    if (forcedResult !== undefined) {
+      resultEl.textContent = forcedResult;
+      return;
+    }
+    const preview = computePreview();
+    if (preview !== null && isFinite(preview) && !isNaN(preview)) {
+      resultEl.textContent = formatNumber(preview);
+    } else if (expr === '' || expr === '-') {
+      resultEl.textContent = '0';
+    } else {
+      // show current number as result when no operator yet
+      const { value } = getCurrentNumber();
+      if (value && value !== '-' && value !== '.') {
+        const n = parseFloat(value);
+        if (isFinite(n)) resultEl.textContent = formatNumber(n);
+        else resultEl.textContent = '0';
+      } else {
+        resultEl.textContent = '0';
+      }
+    }
+  }
+
+  // Button handling
+  document.querySelector('.keys').addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const value = btn.dataset.value;
+
+    if (action === 'clear') { clearAll(); return; }
+    if (action === 'back') { backspace(); return; }
+    if (action === 'percent') { applyPercent(); return; }
+    if (action === 'equals') { equals(); return; }
+    if (value) { appendValue(value); }
+  });
+
+  // Keyboard support
+  window.addEventListener('keydown', (e) => {
+    if (e.key >= '0' && e.key <= '9') { appendValue(e.key); return; }
+    if (e.key === '.') { appendValue('.'); return; }
+    if (e.key === '+') { appendValue('+'); return; }
+    if (e.key === '-') { appendValue('-'); return; }
+    if (e.key === '*') { appendValue('*'); return; }
+    if (e.key === '/') { e.preventDefault(); appendValue('/'); return; }
+    if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); equals(); return; }
+    if (e.key === 'Backspace') { backspace(); return; }
+    if (e.key === 'Escape' || e.key.toLowerCase() === 'c') { clearAll(); return; }
+    if (e.key === '%') { applyPercent(); return; }
+  });
+
+  themeSelect.addEventListener('change', (e) => setTheme(e.target.value));
+
+  loadTheme();
+  render('0');
+})();
