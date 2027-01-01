@@ -41,19 +41,67 @@
     return out;
   }
 
-  function formatNumber(n) {
-    if (!isFinite(n)) return 'خطا';
-    if (Object.is(n, -0)) n = 0;
-    const abs = Math.abs(n);
-    let str;
-    if (abs !== 0 && (abs >= 1e12 || abs < 1e-7)) {
-      str = n.toExponential(8).replace(/(\.\d*?)0+e/, 'e').replace(/\.e/, 'e');
+  function toPlainString(num) {
+    if (Object.is(num, -0)) num = 0;
+    const sign = num < 0 ? '-' : '';
+    const abs = Math.abs(num);
+    if (!isFinite(abs)) return String(num);
+    if (abs === 0) return '0';
+    const expStr = abs.toExponential();
+    const parts = expStr.split('e');
+    const coeff = parts[0];
+    const exp = parseInt(parts[1], 10);
+    const digits = coeff.replace('.', '');
+    const coeffDecimals = coeff.includes('.') ? coeff.length - 1 - coeff.indexOf('.') : 0;
+
+    if (exp >= 0) {
+      const pad = exp - (digits.length - 1);
+      if (pad >= 0) {
+        return sign + digits + '0'.repeat(pad);
+      }
+      const pointIndex = exp + 1;
+      const intPart = digits.slice(0, pointIndex);
+      const fracPart = digits.slice(pointIndex).replace(/0+$/, '');
+      return sign + intPart + (fracPart ? '.' + fracPart : '');
     } else {
-      str = parseFloat(n.toPrecision(12)).toString();
+      const zeros = '0'.repeat(-exp - 1);
+      const frac = (zeros + digits).replace(/0+$/, '');
+      return sign + '0.' + frac;
     }
+  }
+
+  function trimPlain(str, maxDecimals) {
+    if (!str.includes('.')) return str;
+    let [i, d] = str.split('.');
+    d = d.slice(0, maxDecimals).replace(/0+$/, '');
+    return d ? i + '.' + d : i;
+  }
+
+  function formatNumber(n) {
+    if (!isFinite(n) || isNaN(n)) return 'خطا';
+    if (Object.is(n, -0)) n = 0;
+
+    let rounded = parseFloat(Number(n).toPrecision(12));
+    if (!isFinite(rounded) || isNaN(rounded)) return 'خطا';
+
+    let str = toPlainString(rounded);
+    let digitCount = str.replace('-', '').replace('.', '').length;
+
+    if (digitCount > 14) {
+      rounded = parseFloat(Number(n).toPrecision(10));
+      str = toPlainString(rounded);
+      digitCount = str.replace('-', '').replace('.', '').length;
+    }
+    if (digitCount > 14) {
+      rounded = parseFloat(Number(n).toPrecision(8));
+      str = toPlainString(rounded);
+    }
+
+    str = trimPlain(str, 10);
+
     const parts = str.split('.');
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    return parts.join('.');
+    return parts.length > 1 && parts[1] ? parts[0] + '.' + parts[1] : parts[0];
   }
 
   function getCurrentNumber() {
@@ -120,6 +168,9 @@
         render();
         return;
       }
+      // limit input length to keep display sane
+      const digitsOnly = value.replace('-', '').replace('.', '');
+      if (digitsOnly.length >= 16) return;
       expr += val;
       render();
     }
@@ -212,7 +263,7 @@
     let opIndex = start - 1;
     if (opIndex < 0) {
       const res = num / 100;
-      expr = String(parseFloat(res.toPrecision(12)));
+      expr = toPlainString(parseFloat(res.toPrecision(12)));
       render();
       return;
     }
@@ -220,7 +271,7 @@
     if (!operators.has(op)) return;
     if (op === '-' && (opIndex === 0 || operators.has(expr[opIndex - 1]))) {
       const res = (-num) / 100;
-      expr = expr.slice(0, opIndex) + String(parseFloat(res.toPrecision(12)));
+      expr = expr.slice(0, opIndex) + toPlainString(parseFloat(res.toPrecision(12)));
       render();
       return;
     }
@@ -233,25 +284,27 @@
     } else {
       percentValue = num / 100;
     }
-    expr = expr.slice(0, start) + String(parseFloat(percentValue.toPrecision(12)));
+    expr = expr.slice(0, start) + toPlainString(parseFloat(percentValue.toPrecision(12)));
     render();
   }
 
   function equals() {
     const val = safeEvaluate(expr);
     if (val === null) {
-      if (expr === '') { resultEl.textContent = '0'; }
+      if (expr === '') { resultEl.textContent = '0'; fitResult(); }
       return;
     }
     if (!isFinite(val) || isNaN(val)) {
       resultEl.textContent = 'خطا';
       expressionEl.textContent = formatExpression(expr);
+      fitResult();
       return;
     }
     const formatted = formatNumber(val);
     expressionEl.textContent = formatExpression(expr) + ' =';
     resultEl.textContent = formatted;
-    expr = String(parseFloat(val.toPrecision(12)));
+    expr = toPlainString(parseFloat(Number(val).toPrecision(12)));
+    fitResult();
   }
 
   function currentValue() {
@@ -276,7 +329,7 @@
   }
 
   function memoryRecall() {
-    const m = String(parseFloat(memory.toPrecision(12)));
+    const m = toPlainString(parseFloat(memory.toPrecision(12)));
     const last = expr.slice(-1);
     if (expr === '' || operators.has(last)) {
       if (m.startsWith('-') && last === '-') {
@@ -298,11 +351,28 @@
     updateMemoryBadge();
   }
 
+  function fitResult() {
+    const el = resultEl;
+    const parent = el.parentElement;
+    if (!parent) return;
+    const maxPx = Math.max(44, Math.min(78, window.innerWidth * 0.16));
+    const minPx = 28;
+    let size = maxPx;
+    el.style.fontSize = size + 'px';
+    const available = parent.clientWidth - 8;
+    if (available <= 0) return;
+    while (size > minPx && el.scrollWidth > available) {
+      size -= 2;
+      el.style.fontSize = size + 'px';
+    }
+  }
+
   function render(forcedResult) {
     expressionEl.textContent = formatExpression(expr);
     if (forcedResult !== undefined) {
       resultEl.textContent = forcedResult;
       updateMemoryBadge();
+      fitResult();
       return;
     }
     const preview = computePreview();
@@ -321,6 +391,7 @@
       }
     }
     updateMemoryBadge();
+    fitResult();
   }
 
   document.querySelector('.keys').addEventListener('click', (e) => {
@@ -354,6 +425,7 @@
   });
 
   themeSelect.addEventListener('change', (e) => setTheme(e.target.value));
+  window.addEventListener('resize', fitResult);
 
   loadTheme();
   render('0');

@@ -235,9 +235,9 @@ body {
 .memory-badge {
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--mem-text);
+  background: color-mix(in srgb, var(--mem-text) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mem-text) 28%, transparent);
   padding: 4px 8px;
   border-radius: 999px;
   opacity: 0;
@@ -252,10 +252,12 @@ body {
 }
 
 .expression {
-  font-size: clamp(1.1rem, 3.5vw, 1.5rem);
+  font-size: clamp(0.95rem, 3.2vw, 1.45rem);
   color: var(--muted);
   min-height: 1.6em;
-  word-break: break-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.5;
   letter-spacing: 0.01em;
   font-weight: 400;
@@ -266,14 +268,17 @@ body {
 }
 
 .result {
-  font-size: clamp(3.2rem, 12vw, 4.8rem);
+  font-size: clamp(2.2rem, 12vw, 4.8rem);
   font-weight: 800;
   color: var(--text);
-  line-height: 1.05;
+  line-height: 1.1;
   letter-spacing: -0.02em;
-  word-break: break-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
   min-height: 1.1em;
   text-align: left;
+  width: 100%;
 }
 
 .keys {
