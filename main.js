@@ -3,8 +3,10 @@
   const resultEl = document.getElementById('result');
   const themeSelect = document.getElementById('themeSelect');
   const app = document.querySelector('.app');
+  const memoryBadge = document.getElementById('memoryBadge');
 
   let expr = '';
+  let memory = 0;
 
   const operators = new Set(['+', '-', '*', '/']);
   const displayMap = { '+': ' + ', '-': ' − ', '*': ' × ', '/': ' ÷ ' };
@@ -27,7 +29,6 @@
     for (let i = 0; i < raw.length; i++) {
       const ch = raw[i];
       if (operators.has(ch)) {
-        // show leading minus as sign, not spaced operator, when it's a unary minus
         if (ch === '-' && (i === 0 || operators.has(raw[i - 1]))) {
           out += '−';
         } else {
@@ -50,20 +51,17 @@
     } else {
       str = parseFloat(n.toPrecision(12)).toString();
     }
-    // add thousand separators to integer part for readability
     const parts = str.split('.');
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return parts.join('.');
   }
 
   function getCurrentNumber() {
-    // return the last number segment (after last operator, respecting leading unary minus)
     let i = expr.length - 1;
     while (i >= 0) {
       const ch = expr[i];
       if (operators.has(ch)) {
         if (ch === '-' && (i === 0 || operators.has(expr[i - 1]))) {
-          // unary minus belongs to the number
           i--;
           continue;
         }
@@ -79,7 +77,7 @@
       const { value } = getCurrentNumber();
       if (value.includes('.')) return;
       if (value === '' || value === '-') {
-        expr += (value === '-' ? '' : '') + '0.';
+        expr += '0.';
         render();
         return;
       }
@@ -89,16 +87,13 @@
     }
 
     if (operators.has(val)) {
-      if (expr === '' && val !== '-') return; // only minus allowed at start
+      if (expr === '' && val !== '-') return;
       if (expr === '-') return;
       const last = expr.slice(-1);
       if (operators.has(last)) {
-        // allow negative after * or / or + (e.g. 5 * -3)
         if (val === '-' && (last === '*' || last === '/' || last === '+')) {
           expr += val;
         } else {
-          // replace operator (but keep unary minus context clean)
-          // if previous is also operator (like "*-") replace both with new op unless new is minus
           if (expr.length >= 2 && operators.has(expr[expr.length - 2]) && last === '-') {
             expr = expr.slice(0, -2) + val;
           } else {
@@ -113,10 +108,8 @@
       return;
     }
 
-    // digit
     if (val >= '0' && val <= '9') {
       const { value } = getCurrentNumber();
-      // prevent multiple leading zeros like 0005
       if (value === '0') {
         expr = expr.slice(0, -1) + val;
         render();
@@ -145,13 +138,10 @@
 
   function safeEvaluate(raw) {
     if (!raw) return null;
-    // trim trailing operators
     let s = raw;
     while (s.length > 0 && operators.has(s.slice(-1))) s = s.slice(0, -1);
     if (s === '' || s === '-') return null;
-    // validate tokens
     if (!/^-?\d*\.?\d+(?:[+\-*/]-?\d*\.?\d+)*$/.test(s)) return null;
-    // evaluate with precedence using a simple shunting-yard / RPN evaluator
     const tokens = [];
     let i = 0;
     while (i < s.length) {
@@ -170,7 +160,6 @@
         return null;
       }
     }
-    // to RPN
     const output = [];
     const ops = [];
     const prec = { '+': 1, '-': 1, '*': 2, '/': 2 };
@@ -184,7 +173,6 @@
       }
     }
     while (ops.length) output.push(ops.pop());
-    // eval RPN
     const stack = [];
     for (const t of output) {
       if (t.type === 'num') stack.push(t.value);
@@ -208,7 +196,6 @@
   }
 
   function computePreview() {
-    // show preview only if expression contains an operator and ends with a number
     const hasOp = /[+\-*/]/.test(expr.replace(/^-/, ''));
     if (!hasOp) return null;
     if (operators.has(expr.slice(-1))) return safeEvaluate(expr);
@@ -222,10 +209,8 @@
     const num = parseFloat(value);
     if (!isFinite(num)) return;
 
-    // find operator before this number
     let opIndex = start - 1;
     if (opIndex < 0) {
-      // just number%
       const res = num / 100;
       expr = String(parseFloat(res.toPrecision(12)));
       render();
@@ -233,7 +218,6 @@
     }
     const op = expr[opIndex];
     if (!operators.has(op)) return;
-    // handle unary minus case
     if (op === '-' && (opIndex === 0 || operators.has(expr[opIndex - 1]))) {
       const res = (-num) / 100;
       expr = expr.slice(0, opIndex) + String(parseFloat(res.toPrecision(12)));
@@ -245,10 +229,8 @@
     const leftVal = safeEvaluate(leftStr);
     let percentValue;
     if (leftVal !== null && (op === '+' || op === '-')) {
-      // 200 + 10% => 200 + (200*10/100)
       percentValue = leftVal * (num / 100);
     } else {
-      // 200 * 10% => 200 * 0.1, or just 10% => 0.1
       percentValue = num / 100;
     }
     expr = expr.slice(0, start) + String(parseFloat(percentValue.toPrecision(12)));
@@ -269,14 +251,58 @@
     const formatted = formatNumber(val);
     expressionEl.textContent = formatExpression(expr) + ' =';
     resultEl.textContent = formatted;
-    // keep result as new expr for chaining
     expr = String(parseFloat(val.toPrecision(12)));
+  }
+
+  function currentValue() {
+    const val = safeEvaluate(expr);
+    if (val !== null && isFinite(val)) return val;
+    const { value } = getCurrentNumber();
+    if (value && value !== '-' && value !== '.') {
+      const n = parseFloat(value);
+      if (isFinite(n)) return n;
+    }
+    return 0;
+  }
+
+  function updateMemoryBadge() {
+    if (!memoryBadge) return;
+    memoryBadge.classList.toggle('show', Math.abs(memory) > 1e-12);
+  }
+
+  function memoryClear() {
+    memory = 0;
+    updateMemoryBadge();
+  }
+
+  function memoryRecall() {
+    const m = String(parseFloat(memory.toPrecision(12)));
+    const last = expr.slice(-1);
+    if (expr === '' || operators.has(last)) {
+      if (m.startsWith('-') && last === '-') {
+        expr = expr.slice(0, -1) + m;
+      } else {
+        expr += m;
+      }
+    } else {
+      const { start } = getCurrentNumber();
+      expr = expr.slice(0, start) + m;
+    }
+    render();
+  }
+
+  function memoryAdd(sign) {
+    const v = currentValue();
+    if (!isFinite(v)) return;
+    memory = parseFloat((memory + sign * v).toPrecision(12));
+    updateMemoryBadge();
   }
 
   function render(forcedResult) {
     expressionEl.textContent = formatExpression(expr);
     if (forcedResult !== undefined) {
       resultEl.textContent = forcedResult;
+      updateMemoryBadge();
       return;
     }
     const preview = computePreview();
@@ -285,7 +311,6 @@
     } else if (expr === '' || expr === '-') {
       resultEl.textContent = '0';
     } else {
-      // show current number as result when no operator yet
       const { value } = getCurrentNumber();
       if (value && value !== '-' && value !== '.') {
         const n = parseFloat(value);
@@ -295,9 +320,9 @@
         resultEl.textContent = '0';
       }
     }
+    updateMemoryBadge();
   }
 
-  // Button handling
   document.querySelector('.keys').addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -308,10 +333,13 @@
     if (action === 'back') { backspace(); return; }
     if (action === 'percent') { applyPercent(); return; }
     if (action === 'equals') { equals(); return; }
+    if (action === 'mc') { memoryClear(); return; }
+    if (action === 'mr') { memoryRecall(); return; }
+    if (action === 'mplus') { memoryAdd(1); return; }
+    if (action === 'mminus') { memoryAdd(-1); return; }
     if (value) { appendValue(value); }
   });
 
-  // Keyboard support
   window.addEventListener('keydown', (e) => {
     if (e.key >= '0' && e.key <= '9') { appendValue(e.key); return; }
     if (e.key === '.') { appendValue('.'); return; }
